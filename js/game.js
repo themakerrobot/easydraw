@@ -10,6 +10,7 @@ const SECONDS = 20;
 const HIT = 0.3;          // the AI says it when the word is its first guess at least this sure
 const SAY = 0.1;          // a first guess below this is not said at all
 const EVERY = 280;        // ms between guesses while drawing
+const IDLE = 2000;        // after the AI has it: the round ends when the pen rests this long
 const PAD = 640;
 const LINE = Math.round(PAD * 0.042);   // as easydetect's try page draws
 
@@ -26,7 +27,7 @@ const S = {
   state: "intro",   // intro | ready | draw | done | end
   t0: 0, left: SECONDS, tick: 0,
   last: null, drawn: false, busy: false, again: false, at: 0,
-  trail: [], top: null, won: false,
+  trail: [], top: null, won: false, hit: 0, touched: 0,
   sound: false,
 };
 
@@ -117,15 +118,15 @@ function line(a, b) {
 pad.addEventListener("pointerdown", (e) => {
   if (S.state !== "draw") return;
   e.preventDefault(); pad.setPointerCapture(e.pointerId);
-  const p = at(e); S.last = p; line(p, { x: p.x + 0.01, y: p.y });
+  const p = at(e); S.last = p; S.touched = performance.now(); line(p, { x: p.x + 0.01, y: p.y });
   S.drawn = true; $("padHint").hidden = true;
 });
 pad.addEventListener("pointermove", (e) => {
   if (S.state !== "draw" || !S.last) return;
-  const p = at(e); line(S.last, p); S.last = p;
+  const p = at(e); line(S.last, p); S.last = p; S.touched = performance.now();
   if (performance.now() - S.at > EVERY) think();
 });
-const up = () => { if (!S.last) return; S.last = null; if (S.state === "draw") think(); };
+const up = () => { if (!S.last) return; S.last = null; S.touched = performance.now(); if (S.state === "draw") think(); };
 pad.addEventListener("pointerup", up);
 pad.addEventListener("pointercancel", up);
 
@@ -145,7 +146,8 @@ async function think() {
     if (!top) { bubble(); return; }
     const best = top[0];
     const word = S.words[round];
-    if (best.name === word && best.p >= HIT) { win(); return; }
+    if (S.won) return;                      // it has it: the drawing goes on, the bubble stays
+    if (best.name === word && best.p >= HIT) { gotIt(); return; }
     const name = ko(best.name);
     if (best.p >= SAY && S.trail[S.trail.length - 1] !== name) {
       S.trail = S.trail.filter((w) => w !== name);   // said again: moved to the end, not repeated
@@ -191,7 +193,8 @@ function ready() {
 function begin() {
   if (S.state !== "ready") return;
   clearInterval(countTimer);
-  S.state = "draw"; S.won = false; S.busy = false; S.again = false; S.last = null;
+  S.state = "draw"; S.won = false; S.hit = 0; S.busy = false; S.again = false; S.last = null;
+  $("skip").textContent = "넘어가기"; $("hitHint").hidden = true;
   const word = ko(S.words[S.round]);
   $("prompt").innerHTML = `<b>${esc(eul(word))}</b> 그려 보세요`;
   $("game").classList.remove("won");
@@ -209,25 +212,38 @@ function clock() {
   $("timerBar").classList.toggle("low", low);
   $("secs").textContent = Math.ceil(left);
   $("secs").classList.toggle("low", low);
-  if (left <= 0) { lose("time"); return; }
+  if (left <= 0) { if (S.won) complete(); else lose("time"); return; }
+  // got it, and the pen has rested a moment: the drawing is done
+  if (S.won && !S.last && performance.now() - S.touched > IDLE) { complete(); return; }
   S.tick = requestAnimationFrame(clock);
 }
 
 function snapshot() { return pad.toDataURL("image/png"); }
 
-function win() {
-  if (S.state !== "draw") return;
-  S.state = "done"; S.won = true;
-  cancelAnimationFrame(S.tick);
-  const time = Math.min(SECONDS, (performance.now() - S.t0) / 1000);
-  const points = 100 + Math.round((SECONDS - time) * 5);
-  S.score += points;
+/* the AI has it: said at once and timed, but the round goes on so the
+   drawing can be finished; it ends when the pen rests (IDLE), on "다 그렸어요"
+   or when the time is up */
+function gotIt() {
+  if (S.state !== "draw" || S.won) return;
+  S.won = true;
+  S.hit = Math.min(SECONDS, (performance.now() - S.t0) / 1000);
+  S.touched = performance.now();
   $("game").classList.add("won");
-  bubble(); hud();
-  const word = ko(S.words[S.round]);
-  speak(`아, ${word}! 맞혔어요`);
+  $("skip").textContent = "다 그렸어요";
+  $("hitHint").hidden = false;
+  bubble();
+  speak(`아, ${ko(S.words[S.round])}!`);
+}
+
+function complete() {
+  if (S.state !== "draw" || !S.won) return;
+  S.state = "done";
+  cancelAnimationFrame(S.tick);
+  const time = S.hit;
+  const points = 100 + Math.round((SECONDS - time) * 5);
+  S.score += points; hud();
   S.results.push({ word: S.words[S.round], ok: true, time, top: S.top, img: snapshot() });
-  setTimeout(() => finish(true, time, points), 900);
+  finish(true, time, points);
 }
 
 async function lose(why) {
@@ -239,7 +255,7 @@ async function lose(why) {
   try { if (S.drawn) top = await S.model.guess(pad, 5); } catch {}
   const word = S.words[S.round];
   if (top && top[0].name === word && top[0].p >= HIT && why === "time") {
-    S.state = "draw"; S.top = top; win(); return;       // got it at the bell
+    S.state = "draw"; S.top = top; gotIt(); complete(); return;   // got it at the bell
   }
   S.results.push({ word, ok: false, time: SECONDS, top, img: snapshot(), why });
   finish(false, 0, 0, top, why);
@@ -313,7 +329,7 @@ function end() {
 $("start").addEventListener("click", () => { if (S.model) newGame(); });
 $("count").addEventListener("click", begin);
 $("clear").addEventListener("click", () => { if (S.state === "draw") clearPad(); });
-$("skip").addEventListener("click", () => lose("skip"));
+$("skip").addEventListener("click", () => { if (S.won) complete(); else lose("skip"); });
 $("nextBtn").addEventListener("click", next);
 $("again").addEventListener("click", newGame);
 $("sound").addEventListener("click", () => { setSound(!S.sound); if (S.sound) speak("소리를 켰어요"); });
@@ -321,6 +337,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") {
     if (S.state === "ready") { e.preventDefault(); begin(); }
     else if (S.state === "done") { e.preventDefault(); next(); }
+    else if (S.state === "draw" && S.won && e.key === "Enter") { e.preventDefault(); complete(); }
   }
 });
 
