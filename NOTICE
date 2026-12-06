@@ -1,0 +1,13 @@
+easydraw
+Copyright 2026 circulus (THE MAKER)
+
+This product runs a classifier from easydetect (Apache-2.0),
+https://github.com/themakerrobot/easydetect, downloaded at run time from
+https://huggingface.co/leeyunjai/easydetect-hub.
+
+The classifier was trained on The Quick, Draw! Dataset, Google, CC BY 4.0,
+https://github.com/googlecreativelab/quickdraw-dataset
+J. Jongejan, H. Rowley, T. Kawashima, J. Kim, N. Fox-Gieg.
+The Quick, Draw! A.I. Experiment. quickdraw.withgoogle.com, 2016.
+
+easydraw is not affiliated with or endorsed by Google.

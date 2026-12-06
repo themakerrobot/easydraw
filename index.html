@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>easydraw · AI 그림 맞히기</title>
+<meta name="description" content="20초 안에 그림을 그리면 AI가 무엇인지 맞혀요. 그림은 브라우저 안에서만 처리됩니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F5F7A'/%3E%3Cpath d='M8 22c3-8 6-11 8-8s3 6 8-6' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M8 22c3-8 6-11 8-8s3 6 8-6" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <b>easydraw</b><span>AI 그림 맞히기</span>
+  </a>
+  <div class="hud" id="hud" hidden>
+    <span class="round" id="round">1 / 6</span>
+    <span class="score"><small>점수</small> <b id="score">0</b></span>
+  </div>
+  <button type="button" class="icon" id="sound" aria-pressed="false" title="AI 목소리 켜기/끄기">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span id="soundLabel">소리 꺼짐</span>
+  </button>
+</header>
+
+<main>
+  <!-- the game: prompt and timer, the pad, and what the AI thinks -->
+  <section class="game" id="game" hidden>
+    <div class="task">
+      <p class="prompt" id="prompt">고양이를 그려 보세요</p>
+      <div class="timer" aria-hidden="true"><i id="timerBar"></i></div>
+      <span class="secs num" id="secs">20</span>
+    </div>
+    <div class="board">
+      <div class="padwrap">
+        <canvas id="pad" width="640" height="640" aria-label="그림판"></canvas>
+        <p class="padhint" id="padHint">여기에 마우스나 손가락으로 그려 보세요</p>
+      </div>
+      <div class="tools">
+        <button type="button" class="btn ghost" id="clear">지우기</button>
+        <button type="button" class="btn ghost" id="skip">넘어가기</button>
+      </div>
+    </div>
+    <aside class="ai">
+      <div class="bot">
+        <svg viewBox="0 0 64 64" aria-hidden="true" id="botFace"><rect x="10" y="16" width="44" height="36" rx="12" fill="currentColor"/><rect x="29" y="6" width="6" height="10" rx="3" fill="currentColor"/><circle cx="32" cy="6" r="4" fill="currentColor"/><circle class="eye" cx="24" cy="32" r="5" fill="#fff"/><circle class="eye" cx="40" cy="32" r="5" fill="#fff"/><path class="mouth" d="M24 42q8 6 16 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+        <div class="bubble" id="bubble" aria-live="polite">그림을 기다리고 있어요…</div>
+      </div>
+      <ol class="top" id="top" aria-label="AI가 생각하는 것"></ol>
+    </aside>
+  </section>
+
+  <!-- the start card -->
+  <section class="card intro" id="intro">
+    <h1>그림을 그리면<br><em>AI가 맞혀요</em></h1>
+    <p>제시어를 보고 <b>20초</b> 안에 그려 보세요. 그리는 동안 AI가 계속 맞혀 봅니다.<br>모두 <b>6판</b>, AI가 빨리 맞힐수록 점수가 높아요.</p>
+    <button type="button" class="btn big" id="start" disabled>AI 준비 중…</button>
+    <div class="load" id="load"><i id="loadBar"></i></div>
+    <p class="small" id="loadText">처음 한 번만 AI 모델(약 8 MB)을 내려받아요.</p>
+    <p class="small privacy">그림은 이 브라우저 안에서만 처리되고, 어디에도 올라가지 않습니다.</p>
+  </section>
+
+  <!-- before a round: what to draw -->
+  <section class="card next" id="ready" hidden>
+    <p class="kicker" id="readyRound">1 / 6</p>
+    <h2 id="readyWord">고양이</h2>
+    <p class="sub" id="readySub">를 그려 보세요</p>
+    <button type="button" class="count num" id="count" title="바로 시작">3</button>
+  </section>
+
+  <!-- after a round -->
+  <section class="card done" id="done" hidden>
+    <p class="kicker" id="doneTitle">맞혔어요!</p>
+    <img id="doneImg" alt="">
+    <p class="sub" id="doneText"></p>
+    <button type="button" class="btn big" id="nextBtn">다음 그림</button>
+    <div class="auto"><i id="autoBar"></i></div>
+  </section>
+
+  <!-- the end: the score and what the AI got wrong -->
+  <section class="results" id="results" hidden>
+    <div class="card summary">
+      <p class="kicker">게임 끝</p>
+      <h2><span id="finalScore">0</span>점</h2>
+      <p class="sub" id="finalText"></p>
+      <button type="button" class="btn big" id="again">다시 하기</button>
+    </div>
+    <div class="confused" id="confusedWrap">
+      <h3>AI가 헷갈린 그림</h3>
+      <p class="small">AI는 이 그림을 이렇게 봤어요. 어떤 점이 비슷해 보였을까요?</p>
+      <div class="grid" id="confused"></div>
+    </div>
+    <div class="all">
+      <h3>내가 그린 그림</h3>
+      <div class="grid" id="all"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>그림을 맞히는 AI는 <a href="https://themakerrobot.github.io/easydetect/" target="_blank" rel="noopener">easydetect</a>의 <code>quickdraw-100</code> 분류 모델입니다(100가지 사물, ONNX Runtime Web으로 브라우저에서 실행).</p>
+  <p>학습 데이터: <a href="https://github.com/googlecreativelab/quickdraw-dataset" target="_blank" rel="noopener">The Quick, Draw! Dataset</a>, Google, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+  <p class="brandline"><img src="img/themaker.png" alt="">THE MAKER · easydraw · Apache-2.0</p>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
