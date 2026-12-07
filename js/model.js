@@ -2,8 +2,10 @@
 /* The drawing classifier in the browser: easydetect's quickdraw-100 model
    (Hugging Face leeyunjai/easydetect-hub) on ONNX Runtime Web. Drawings never
    leave the page: the model is fetched once, kept in the browser's cache, and
-   run here. The input is prepared the way easydetect's try page does it
-   (site/js/try.js padInput): cut to the lines, centred, black on white.
+   run here. The input is cut to the lines, centred, black on white, and then
+   shrunk to 28 x 28 and blown up again: the model learnt from Quick, Draw!'s
+   28 x 28 pictures at 224, soft-edged, and a sharp drawing reads worse
+   (measured on drawings it never saw, top-1 0.763 sharp, 0.945 soft).
 
    models/quickdraw-100-feat.onnx is that model with one more output, "feat":
    the 1024 numbers the last layer reads (after the pooling), so the teaching
@@ -13,6 +15,7 @@ const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/";
 export const MODEL_URL = new URL("../models/quickdraw-100-feat.onnx", import.meta.url).href;
 export const NAMES_URL = new URL("../models/quickdraw-100.names.json", import.meta.url).href;
 const CACHE = "easydraw-models-v2";
+const SMALL = 28;   // the pictures the model learnt from
 
 let ort = null;
 
@@ -94,14 +97,28 @@ export class Classifier {
     return c;
   }
 
+  /** A prepared drawing as the model learnt to see one: 28 x 28, blown up. */
+  soften(input) {
+    const N = this.size;
+    const small = Object.assign(document.createElement("canvas"), { width: SMALL, height: SMALL });
+    const s = small.getContext("2d");
+    s.imageSmoothingEnabled = true; s.imageSmoothingQuality = "high";
+    s.drawImage(input, 0, 0, SMALL, SMALL);
+    const big = Object.assign(document.createElement("canvas"), { width: N, height: N });
+    const g = big.getContext("2d", { willReadFrequently: true });
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "low";   // bilinear
+    g.drawImage(small, 0, 0, N, N);
+    return big;
+  }
+
   /** Run the model on ``ink``: ``{input, probs, feat}`` (``input`` the
-      prepared canvas, ``feat`` null if the model has no such output); null
-      when nothing is drawn. One run at a time. */
+      prepared canvas, sharp, for showing; ``feat`` null if the model has no
+      such output); null when nothing is drawn. One run at a time. */
   async run(ink) {
     const input = this.prepare(ink);
     if (!input) return null;
     const N = this.size, n = N * N;
-    const px = input.getContext("2d").getImageData(0, 0, N, N).data;
+    const px = this.soften(input).getContext("2d").getImageData(0, 0, N, N).data;
     const x = new Float32Array(3 * n);
     for (let p = 0, q = 0; p < n; p++, q += 4) {
       x[p] = px[q] / 255; x[n + p] = px[q + 1] / 255; x[2 * n + p] = px[q + 2] / 255;

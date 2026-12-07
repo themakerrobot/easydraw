@@ -27,9 +27,10 @@ const MAX_CLASSES = 8;
 const MAX_EACH = 40;
 const DIM = 1024;
 const EPOCHS = 150, LR = 0.005, MOMENTUM = 0.9, DECAY = 0.01, SCALE = 10;   // training (see the top)
-const UNSURE = 0.5;                     // best cosine to a class mean below this: "not sure"
+const UNSURE = 0.45;                    // best cosine to a class mean below this: "not sure"
 const KEY = "easydraw.teach.v1";
 const HEAD_KEY = "easydraw.teach.head.v1";
+const FEAT = 2;   // how the numbers were made: 2 = the softened input (model.js). Older ones are read again.
 const COLORS = ["#1F5F7A", "#B4451C", "#2E7D4F", "#7A4FB0", "#C08A12", "#1C7FA8", "#B0306A", "#5A6B2E"];
 const SUGGEST = ["용", "해골", "등대", "돌고래", "고슴도치", "로봇", "공룡", "우리 반 마스코트"];
 
@@ -47,6 +48,7 @@ const S = {
   mode: "teach",    // teach | train | test
   drawn: false, last: null, busy: false, again: false, at: 0,
   training: false,
+  stale: false,     // drawings saved with older numbers: read again once the model is here
   cam: null, camTimer: 0, ink: 0,
 };
 
@@ -151,7 +153,7 @@ function classify(f) {
 /* ---------------------------------------------------------------- storage */
 
 function dataOf() {
-  return { v: 1, version: S.version, classes: S.classes.map((c) => ({ id: c.id, name: c.name, color: c.color, examples: c.examples.map((e) => ({ img: e.img, f: toB64(e.f) })) })) };
+  return { v: 1, feat: FEAT, version: S.version, classes: S.classes.map((c) => ({ id: c.id, name: c.name, color: c.color, examples: c.examples.map((e) => ({ img: e.img, f: toB64(e.f) })) })) };
 }
 
 function save() {
@@ -163,7 +165,7 @@ function saveHead() {
   const h = S.head;
   try {
     if (!h) { localStorage.removeItem(HEAD_KEY); return; }
-    localStorage.setItem(HEAD_KEY, JSON.stringify({ ids: h.ids, version: h.version, W: toB64(h.W), b: Array.from(h.b), losses: h.losses, acc: h.acc }));
+    localStorage.setItem(HEAD_KEY, JSON.stringify({ feat: FEAT, ids: h.ids, version: h.version, W: toB64(h.W), b: Array.from(h.b), losses: h.losses, acc: h.acc }));
   } catch {}
 }
 
@@ -182,13 +184,33 @@ function adopt(data) {
   }));
   S.version = Number(data.version) || 0;
   S.sel = S.classes[0]?.id ?? null;
+  S.stale = data.feat !== FEAT && S.classes.some((c) => c.examples.length);
+}
+
+/** Drawings saved with older numbers: read again from their pictures, and
+    the old training dropped. */
+async function reread() {
+  if (!S.stale) return;
+  for (const c of S.classes) {
+    for (const e of c.examples) {
+      const img = new Image(); img.src = e.img;
+      try { await img.decode(); } catch { continue; }
+      const cv = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height });
+      const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0);
+      const r = await S.model.run(cv);
+      if (r) e.f = unit(r.feat);
+    }
+    c.mean = null;
+  }
+  S.stale = false; S.head = null; saveHead(); changed();
+  toast("AI가 그림을 더 잘 보도록 바뀌었어요. 저장한 그림을 다시 읽었으니 ② 학습하기를 다시 해 주세요");
 }
 
 function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) adopt(JSON.parse(raw)); } catch { S.classes = []; S.sel = null; }
   try {
     const h = JSON.parse(localStorage.getItem(HEAD_KEY) || "null");
-    if (h && Array.isArray(h.ids)) {
+    if (h && h.feat === FEAT && Array.isArray(h.ids)) {
       const W = fromB64(h.W);
       if (W.length === h.ids.length * DIM) S.head = { ids: h.ids, version: h.version, W, b: Float32Array.from(h.b), losses: h.losses || [], acc: h.acc || 0 };
     }
@@ -543,6 +565,7 @@ $("import").addEventListener("change", async (e) => {
   if (S.classes.length && !confirm("지금 가르친 것을 이 파일로 바꿀까요?")) return;
   try {
     adopt(JSON.parse(await file.text()));
+    await reread();
     S.head = null; saveHead(); changed();
     setMode("teach"); toast(`${S.classes.length}가지를 불러왔어요. ② 학습하기를 해 주세요`);
   } catch { toast("easydraw 가르치기 파일이 아니에요"); }
@@ -571,6 +594,7 @@ load();
       $("loadText").textContent = total ? `AI 모델을 받는 중… ${(done / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB` : "AI 모델을 받는 중…";
     });
     if (!S.model.featName) throw new Error("this model has no feat output");
+    await reread();
     $("intro").hidden = true; $("teach").hidden = false;
     setMode("teach");
   } catch (err) {
