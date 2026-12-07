@@ -129,6 +129,7 @@ main{flex:1;width:100%;max-width:1080px;margin:0 auto;padding:20px;position:rela
 /* ── results ── */
 .results .summary{margin-top:2vh}
 .results .summary h2{font-size:56px}
+.results .summary h2 .outof{font-size:22px;font-weight:700;color:var(--ink3);margin-left:4px}
 .results .summary .sub{margin-bottom:20px}
 .results h3{font-size:20px;font-weight:800;margin:30px 0 4px}
 .results .small{margin-bottom:12px}

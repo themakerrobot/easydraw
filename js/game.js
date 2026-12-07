@@ -48,8 +48,17 @@ function show(name) {
   window.scrollTo(0, 0);
 }
 
+/* the score, out of 100: each round 0-100 (got it: 50, and up to 50 more
+   the sooner it was), the game the average of its rounds so far */
+function roundPoints(time) { return Math.round(50 + 50 * Math.max(0, SECONDS - time) / SECONDS); }
+function average() {
+  const n = S.results.length;
+  return n ? Math.round(S.results.reduce((a, r) => a + r.points, 0) / n) : 0;
+}
+
 function hud() {
   $("round").textContent = `${Math.min(S.round + 1, ROUNDS)} / ${ROUNDS}`;
+  S.score = average();
   $("score").textContent = S.score;
 }
 
@@ -250,9 +259,9 @@ function complete() {
   S.state = "done";
   cancelAnimationFrame(S.tick);
   const time = S.hit;
-  const points = 100 + Math.round((SECONDS - time) * 5);
-  S.score += points; hud();
-  S.results.push({ word: S.words[S.round], ok: true, time, top: S.top, img: snapshot() });
+  const points = roundPoints(time);
+  S.results.push({ word: S.words[S.round], ok: true, time, points, top: S.top, img: snapshot() });
+  hud();
   finish(true, time, points);
 }
 
@@ -267,7 +276,8 @@ async function lose(why) {
   if (top && top[0].name === word && top[0].p >= HIT && why === "time") {
     S.state = "draw"; S.top = top; gotIt(); complete(); return;   // got it at the bell
   }
-  S.results.push({ word, ok: false, time: SECONDS, top, img: snapshot(), why });
+  S.results.push({ word, ok: false, time: SECONDS, points: 0, top, img: snapshot(), why });
+  hud();
   finish(false, 0, 0, top, why);
 }
 
@@ -279,7 +289,7 @@ function finish(ok, time, points, top = null, why = "") {
   $("doneImg").alt = `${word} 그림`;
   if (ok) {
     $("doneTitle").textContent = "맞혔어요!";
-    $("doneText").textContent = `AI가 ${time.toFixed(1)}초 만에 ${eul(word)} 알아봤어요. +${points}점`;
+    $("doneText").textContent = `AI가 ${time.toFixed(1)}초 만에 ${eul(word)} 알아봤어요. 이번 판 ${points}점`;
   } else {
     $("doneTitle").textContent = why === "skip" ? "넘어갔어요" : "시간 끝!";
     const guess = top && top[0] ? ko(top[0].name) : null;
@@ -314,7 +324,7 @@ function next() {
 
 function tile(r, big = false) {
   const word = ko(r.word);
-  const status = r.ok ? `${r.time.toFixed(1)}초` : (r.why === "skip" ? "넘어감" : "못 맞힘");
+  const status = r.ok ? `${r.time.toFixed(1)}초 · ${r.points}점` : (r.why === "skip" ? "넘어감" : "못 맞힘");
   const rows = (r.top || []).slice(0, big ? 3 : 0).map((g) =>
     `<li class="${g.name === r.word ? "target" : ""}"><span>${esc(ko(g.name))}</span><span class="num">${pct(g.p)}</span></li>`).join("");
   const guesses = rows ? `<p class="small think">AI의 생각</p><ul>${rows}</ul>` : "";
@@ -325,6 +335,7 @@ function end() {
   S.state = "end";
   camStop();
   const hits = S.results.filter((r) => r.ok).length;
+  S.score = average();
   $("finalScore").textContent = S.score;
   $("finalText").textContent = `${ROUNDS}개 중 ${hits}개를 AI가 맞혔어요.`;
   const missed = S.results.filter((r) => !r.ok && r.top && r.top.length);   // a blank pad confused nobody

@@ -65,7 +65,7 @@
   <section class="card intro" id="intro">
     <h1>그림을 그리면<br><em>AI가 맞혀요</em></h1>
     <p>제시어를 보고 <b>20초</b> 안에 그려 보세요. 그리는 동안 AI가 계속 맞혀 봅니다.<br>
-      종이에 그려서 <b>카메라</b>에 비춰도 돼요.<br>모두 <b id="introRounds">10판</b>, AI가 빨리 맞힐수록 점수가 높아요.</p>
+      종이에 그려서 <b>카메라</b>에 비춰도 돼요.<br>모두 <b id="introRounds">10판</b>, AI가 빨리 맞힐수록 점수가 높아요(100점 만점).</p>
     <div class="rounds" id="rounds" role="group" aria-label="몇 판 할까요">
       <span>몇 판?</span>
       <button type="button" data-n="6" aria-pressed="false">6판</button>
@@ -99,7 +99,7 @@
   <section class="results" id="results" hidden>
     <div class="card summary">
       <p class="kicker">게임 끝</p>
-      <h2><span id="finalScore">0</span>점</h2>
+      <h2><span id="finalScore">0</span><small class="outof">점 / 100</small></h2>
       <p class="sub" id="finalText"></p>
       <button type="button" class="btn big" id="again">다시 하기</button>
     </div>
