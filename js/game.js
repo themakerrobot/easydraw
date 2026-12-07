@@ -1,13 +1,19 @@
 // Apache-2.0
 /* easydraw: a word to draw, 20 seconds, and an AI that guesses as you draw.
    Six, ten or twenty rounds (ten unless chosen); the score counts how quickly the AI got each one, and the end
-   shows the drawings it mistook for something else. */
+   shows the drawings it mistook for something else. A drawing on paper can
+   be shown to the camera instead (js/camera.js): what it reads is drawn on
+   the pad, so the rest of the game does not know the difference. */
 import { Classifier } from "./model.js";
 import { ko, eul, hasBatchim } from "./names.js";
+import { PaperCam } from "./camera.js";
 
 const CHOICES = [6, 10, 20];   // rounds in a game, picked on the start card
 let ROUNDS = 10;
-const SECONDS = 20;
+const PEN_SECONDS = 20;
+const CAM_SECONDS = 30;   // drawing on paper and holding it up takes longer
+const CAM_EVERY = 300;    // ms between camera reads
+let SECONDS = PEN_SECONDS;
 const HIT = 0.3;          // the AI says it when the word is its first guess at least this sure
 const SAY = 0.1;          // a first guess below this is not said at all
 const EVERY = 280;        // ms between guesses while drawing
@@ -30,6 +36,7 @@ const S = {
   last: null, drawn: false, busy: false, again: false, at: 0,
   trail: [], top: null, won: false, hit: 0, touched: 0,
   sound: false,
+  cam: null, camTimer: 0, ink: 0,
 };
 
 /* ---------------------------------------------------------------- screens */
@@ -117,7 +124,7 @@ function line(a, b) {
 }
 
 pad.addEventListener("pointerdown", (e) => {
-  if (S.state !== "draw") return;
+  if (S.state !== "draw" || camOn()) return;
   e.preventDefault(); pad.setPointerCapture(e.pointerId);
   const p = at(e); S.last = p; S.touched = performance.now(); line(p, { x: p.x + 0.01, y: p.y });
   S.drawn = true; $("padHint").hidden = true;
@@ -200,7 +207,9 @@ function begin() {
   $("prompt").innerHTML = `<b>${esc(eul(word))}</b> 그려 보세요`;
   $("game").classList.remove("won");
   clearPad(); show("game");
-  S.t0 = performance.now(); S.left = SECONDS;
+  SECONDS = camOn() ? CAM_SECONDS : PEN_SECONDS;
+  $("secs").textContent = SECONDS;
+  S.t0 = performance.now(); S.left = SECONDS; S.ink = 0; S.touched = performance.now();
   cancelAnimationFrame(S.tick); S.tick = requestAnimationFrame(clock);
 }
 
@@ -314,6 +323,7 @@ function tile(r, big = false) {
 
 function end() {
   S.state = "end";
+  camStop();
   const hits = S.results.filter((r) => r.ok).length;
   $("finalScore").textContent = S.score;
   $("finalText").textContent = `${ROUNDS}개 중 ${hits}개를 AI가 맞혔어요.`;
@@ -325,7 +335,52 @@ function end() {
   speak(`${S.score}점! ${ROUNDS}개 중 ${hits}개를 맞혔어요`);
 }
 
+/* ---------------------------------------------------------------- the camera */
+
+const camOn = () => !!S.cam?.on;
+
+function camLook() {
+  if (!camOn() || S.state !== "draw") return;
+  const ink = S.cam.read(pad);
+  const was = S.ink; S.ink = ink;
+  S.drawn = ink > 0; $("padHint").hidden = S.drawn;
+  // the drawing changed (more lines, another sheet): as a pen stroke would
+  if (Math.abs(ink - was) > 0.04 * Math.max(ink, was, 1)) S.touched = performance.now();
+  if (S.drawn) think();
+  else if (was) { S.top = null; drawTop([]); bubble(); }
+}
+
+async function camStart() {
+  try {
+    S.cam = S.cam || new PaperCam($("cam"));
+    await S.cam.start();
+  } catch (e) {
+    console.error(e); camStop();
+    toast("카메라를 쓸 수 없어요. 브라우저의 카메라 권한을 확인해 주세요.");
+    return;
+  }
+  document.body.classList.add("camera");
+  $("camBtn").setAttribute("aria-pressed", "true"); $("camBtn").textContent = "그림판으로";
+  $("padHint").textContent = "종이에 그린 그림을 네모 안에 비춰 주세요";
+  $("hitHint").innerHTML = "더 그려도 돼요. 다 그렸으면 그대로 잠깐 비추고 있거나 <b>다 그렸어요</b>를 누르세요.";
+  clearInterval(S.camTimer); S.camTimer = setInterval(camLook, CAM_EVERY);
+  if (S.state === "draw") { clearPad(); SECONDS = CAM_SECONDS; }
+  toast(`종이에 그리고 카메라 네모 안에 비춰 주세요. 카메라로 할 때는 한 판에 ${CAM_SECONDS}초예요.`);
+}
+
+function camStop() {
+  clearInterval(S.camTimer); S.camTimer = 0;
+  S.cam?.stop();
+  document.body.classList.remove("camera");
+  $("camBtn").setAttribute("aria-pressed", "false"); $("camBtn").textContent = "카메라로";
+  $("padHint").textContent = "여기에 마우스나 손가락으로 그려 보세요";
+  $("hitHint").innerHTML = "더 그려도 돼요. 다 그렸으면 펜을 떼고 잠깐 기다리거나 <b>다 그렸어요</b>를 누르세요.";
+}
+
 /* ---------------------------------------------------------------- wiring */
+
+$("camBtn").addEventListener("click", () => { if (camOn()) { camStop(); clearPad(); } else camStart(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && camOn()) camStop(); });
 
 function setRounds(n) {
   ROUNDS = CHOICES.includes(n) ? n : 10;
