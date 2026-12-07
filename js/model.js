@@ -3,13 +3,16 @@
    (Hugging Face leeyunjai/easydetect-hub) on ONNX Runtime Web. Drawings never
    leave the page: the model is fetched once, kept in the browser's cache, and
    run here. The input is prepared the way easydetect's try page does it
-   (site/js/try.js padInput): cut to the lines, centred, black on white. */
+   (site/js/try.js padInput): cut to the lines, centred, black on white.
+
+   models/quickdraw-100-feat.onnx is that model with one more output, "feat":
+   the 1024 numbers the last layer reads (after the pooling), so the teaching
+   page can remember drawings of its own. Its "probs" are the hub model's. */
 
 const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/";
-const HUB = "https://huggingface.co/leeyunjai/easydetect-hub/resolve/main/quickdraw-100/ed-s-224-cls";
-export const MODEL_URL = `${HUB}/quickdraw-100-ed-s-224-cls.onnx`;
-export const NAMES_URL = `${HUB}/quickdraw-100-ed-s-224-cls.names.json`;
-const CACHE = "easydraw-models-v1";
+export const MODEL_URL = new URL("../models/quickdraw-100-feat.onnx", import.meta.url).href;
+export const NAMES_URL = new URL("../models/quickdraw-100.names.json", import.meta.url).href;
+const CACHE = "easydraw-models-v2";
 
 let ort = null;
 
@@ -60,7 +63,8 @@ export class Classifier {
     const c = new Classifier();
     c.session = await o.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
     c.inName = c.session.inputNames[0];
-    c.outName = c.session.outputNames[0];
+    c.probsName = c.session.outputNames.includes("probs") ? "probs" : c.session.outputNames[0];
+    c.featName = c.session.outputNames.includes("feat") ? "feat" : null;
     const shape = c.session.inputMetadata?.[0]?.shape || [];
     c.size = Number(shape[2]) > 0 ? Number(shape[2]) : 224;
     c.names = Object.keys(names).sort((a, b) => a - b).map((k) => names[k]);
@@ -90,9 +94,10 @@ export class Classifier {
     return c;
   }
 
-  /** The likeliest classes for ``ink``: ``[{index, name, p}]``, best first;
-      null when nothing is drawn. One run at a time. */
-  async guess(ink, k = 5) {
+  /** Run the model on ``ink``: ``{input, probs, feat}`` (``input`` the
+      prepared canvas, ``feat`` null if the model has no such output); null
+      when nothing is drawn. One run at a time. */
+  async run(ink) {
     const input = this.prepare(ink);
     if (!input) return null;
     const N = this.size, n = N * N;
@@ -104,7 +109,20 @@ export class Classifier {
     const feeds = { [this.inName]: new ort.Tensor("float32", x, [1, 3, N, N]) };
     const run = this.queue.then(() => this.session.run(feeds));
     this.queue = run.catch(() => {});
-    const probs = (await run)[this.outName].data;
+    const out = await run;
+    return {
+      input,
+      probs: Float32Array.from(out[this.probsName].data),
+      feat: this.featName ? Float32Array.from(out[this.featName].data) : null,
+    };
+  }
+
+  /** The likeliest classes for ``ink``: ``[{index, name, p}]``, best first;
+      null when nothing is drawn. */
+  async guess(ink, k = 5) {
+    const r = await this.run(ink);
+    if (!r) return null;
+    const probs = r.probs;
     const order = Array.from(probs.keys()).sort((a, b) => probs[b] - probs[a]).slice(0, k);
     return order.map((i) => ({ index: i, name: this.names[i], p: probs[i] }));
   }

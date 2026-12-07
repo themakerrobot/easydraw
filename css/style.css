@@ -38,6 +38,12 @@ header{display:flex;align-items:center;gap:14px;padding:10px 20px;background:var
 .icon[aria-pressed=true] .on{display:inline}
 .icon[aria-pressed=true] .off{display:none}
 
+/* tabs: the game and the teaching page */
+.tabs{display:flex;gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px}
+.tabs a{font-size:14px;font-weight:700;color:var(--ink3);text-decoration:none;padding:5px 13px;border-radius:999px;white-space:nowrap}
+.tabs a:hover{color:var(--acc-ink)}
+.tabs a[aria-current=page]{background:var(--panel);color:var(--acc-ink);box-shadow:0 1px 3px rgba(16,24,40,.12)}
+
 /* ── buttons ── */
 .btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 18px;cursor:pointer;background:var(--acc);color:#fff;
   transition:transform .08s,background .15s}
@@ -139,6 +145,70 @@ main{flex:1;width:100%;max-width:1080px;margin:0 auto;padding:20px;position:rela
 .tile ul li.target{color:var(--ok);font-weight:700}
 .confused .grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 
+/* ── teaching ── */
+.teachpage main{max-width:1240px}
+.teach{display:grid;grid-template-columns:250px minmax(0,1fr) 290px;grid-template-rows:auto 1fr;
+  grid-template-areas:"cls board side" "ext board side";gap:18px;align-items:start}
+.teach .classes{grid-area:cls}
+.teach .side{grid-area:side}
+.teach .extras{grid-area:ext;padding-top:4px}
+.mini{display:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
+.panel h2{font-size:17px;font-weight:800;margin-bottom:10px}
+.clist{list-style:none;display:grid;gap:6px}
+.clist li{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.clist li.on{border-color:var(--c);box-shadow:inset 4px 0 0 var(--c);background:color-mix(in srgb,var(--c) 7%,#fff)}
+.clist .pick{flex:1;display:flex;align-items:center;gap:8px;font:inherit;border:0;background:none;padding:9px 6px 9px 12px;cursor:pointer;
+  text-align:left;color:var(--ink);min-width:0}
+.clist kbd{font:inherit;font-size:12px;font-weight:800;color:#fff;background:var(--c);border-radius:6px;min-width:20px;text-align:center;padding:0 5px}
+.clist .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clist .n{font-size:13px;color:var(--ink3)}
+.clist .del{border:0;background:none;color:var(--ink3);font-size:20px;line-height:1;padding:0 12px;cursor:pointer}
+.clist .del:hover{color:var(--red)}
+.add{display:flex;gap:6px;margin-top:10px}
+.add input{flex:1;min-width:0;font:inherit;border:1px solid var(--line-d);border-radius:10px;padding:8px 10px;background:#fff}
+.add input:focus{outline:2px solid var(--acc);border-color:var(--acc)}
+.add .btn{padding:8px 14px;border-radius:10px}
+.suggest{margin-top:12px}
+.suggest .small{margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:13.5px;font-weight:700;border:1px dashed var(--line-d);background:var(--paper);color:var(--ink2);
+  border-radius:999px;padding:4px 11px;cursor:pointer}
+.chip:hover{border-color:var(--acc);color:var(--acc-ink)}
+.fix .chip{border-style:solid;border-color:var(--c);color:var(--c);background:#fff}
+.fix .chip:hover{background:var(--c);color:#fff}
+.how{padding-top:10px;font-size:13.5px;color:var(--ink2)}
+.how summary{cursor:pointer;font-weight:700;color:var(--acc-ink)}
+.how p{margin-top:8px}
+.files{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.btn.sm{font-size:13px;padding:6px 11px;border-radius:9px;font-weight:700}
+.btn.danger:hover{border-color:var(--red);color:var(--red)}
+label.btn{display:inline-block}
+.teach .board{grid-area:board;min-width:0}
+.modes{display:flex;gap:6px;margin-bottom:10px}
+.modes button{flex:1;font:inherit;font-weight:800;font-size:16px;border:1px solid var(--line-d);background:var(--panel);color:var(--ink3);
+  border-radius:12px;padding:10px;cursor:pointer}
+.modes button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.modes button.locked{opacity:.55}
+.teach .prompt{font-size:21px;margin-bottom:10px;text-align:center}
+.teach .prompt .num{font-size:16px;color:var(--ink3);font-weight:700}
+.teach .padwrap{max-width:560px}
+.teach.testing #pad{border-color:var(--acc)}
+.keys{text-align:center;margin-top:8px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;margin-top:10px}
+.ex{position:relative;border:1px solid var(--line);border-radius:10px;padding:0;background:#fff;cursor:pointer;overflow:hidden;aspect-ratio:1/1}
+.ex img{display:block;width:100%;height:100%}
+.ex span{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;font-weight:800;color:#fff;background:rgba(180,69,28,.75);opacity:0;transition:opacity .15s}
+.ex:hover span,.ex:focus-visible span{opacity:1}
+.side .bubble .maybe{display:block;font-size:14px;font-weight:600;color:var(--ink3);margin-top:2px}
+.side .top li b{color:var(--ink2)}
+.side .top li.best b{color:var(--c)}
+.side .top li i::after{background:var(--c)}
+.side .top li:not(.best) i::after{opacity:.45}
+.orig{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.fix{margin-top:12px}
+.fix .small{margin-bottom:6px}
+
 /* ── footer, toast ── */
 footer{border-top:1px solid var(--line);background:var(--panel);padding:16px 20px;font-size:12.5px;color:var(--ink3);text-align:center}
 footer p+p{margin-top:3px}
@@ -164,5 +234,28 @@ footer .brandline img{height:16px}
   header{padding:8px 12px;gap:8px}
   #soundLabel{display:none}
   .icon{padding:5px 8px}
+  .tabs a{padding:5px 10px;font-size:13px}
+  header:has(.hud:not([hidden])) .tabs{display:none}
 }
+@media (max-width:980px){
+  .teach{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:none;gap:12px}
+  .teach>*{grid-area:auto !important}
+  .teach .classes{order:0}
+  .teach .board{order:1}
+  .teach .side{order:2}
+  .teach .extras{order:3}
+  .teach.testing .classes{order:3}
+  .teach.testing .extras{order:4}
+  .teach.testing .prompt{display:none}
+  .teach.testing .mini{display:block;text-align:center;font-size:19px;font-weight:800;color:var(--ink);background:var(--acc-soft);
+    border-radius:12px;padding:8px 12px;margin-bottom:10px;min-height:44px}
+  .teach .side .bot{display:none}
+  .teach .side #sideTest .top{display:grid;margin-top:0}
+  .classes .clist{display:flex;flex-wrap:wrap}
+  .classes .clist li{flex:1 1 140px}
+  .panel{padding:12px}
+  .teach .prompt{font-size:18px}
+  .modes button{font-size:15px;padding:8px}
+}
+@media (max-width:360px){.brand b{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}

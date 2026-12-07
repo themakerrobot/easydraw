@@ -1,9 +1,11 @@
 easydraw
 Copyright 2026 circulus (THE MAKER)
 
-This product runs a classifier from easydetect (Apache-2.0),
-https://github.com/themakerrobot/easydetect, downloaded at run time from
-https://huggingface.co/leeyunjai/easydetect-hub.
+This product includes a classifier from easydetect (Apache-2.0),
+https://github.com/themakerrobot/easydetect, published at
+https://huggingface.co/leeyunjai/easydetect-hub (quickdraw-100/ed-s-224-cls).
+models/quickdraw-100-feat.onnx is that ONNX file with one added output
+("feat", the pooled features before the last layer); weights are unchanged.
 
 The classifier was trained on The Quick, Draw! Dataset, Google, CC BY 4.0,
 https://github.com/googlecreativelab/quickdraw-dataset

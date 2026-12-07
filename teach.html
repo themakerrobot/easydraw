@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>easydraw · AI에게 그림 가르치기</title>
+<meta name="description" content="내가 정한 그림을 몇 장 그려서 AI에게 가르치고, 다시 그려서 맞혀 보게 해요. 그림은 브라우저 안에서만 처리됩니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F5F7A'/%3E%3Cpath d='M8 22c3-8 6-11 8-8s3 6 8-6' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="teachpage">
+<header>
+  <a class="brand" href="./">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M8 22c3-8 6-11 8-8s3 6 8-6" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <b>easydraw</b><span>AI 그림 맞히기</span>
+  </a>
+  <nav class="tabs" aria-label="메뉴">
+    <a href="./">맞히기 게임</a>
+    <a href="teach.html" aria-current="page">가르치기</a>
+  </nav>
+</header>
+
+<main>
+  <!-- loading the model -->
+  <section class="card intro" id="intro">
+    <h1>AI에게<br><em>내 그림을 가르쳐요</em></h1>
+    <p>가르칠 것의 이름을 정하고, 몇 장씩 그려서 보여 주세요.<br>그다음 다시 그리면 AI가 맞혀 봅니다.</p>
+    <div class="load" id="load"><i id="loadBar"></i></div>
+    <p class="small" id="loadText">AI 모델(약 8 MB)을 불러오는 중…</p>
+    <p class="small privacy">그림은 이 브라우저 안에서만 처리되고, 어디에도 올라가지 않습니다.</p>
+  </section>
+
+  <section class="teach" id="teach" hidden>
+    <!-- the classes: what to teach -->
+    <aside class="panel classes">
+      <h2>가르칠 것</h2>
+      <ol class="clist" id="clist"></ol>
+      <form class="add" id="addForm" autocomplete="off">
+        <input id="addName" maxlength="16" placeholder="이름 (예: 용, 로봇)" aria-label="가르칠 것의 이름">
+        <button type="submit" class="btn">추가</button>
+      </form>
+      <div class="suggest" id="suggest">
+        <p class="small">AI가 원래 모르는 것부터 해 보세요:</p>
+        <div class="chips" id="suggestChips"></div>
+      </div>
+    </aside>
+
+    <div class="board">
+      <div class="modes" role="tablist" aria-label="모드">
+        <button type="button" role="tab" id="modeTeach" aria-selected="true">① 가르치기</button>
+        <button type="button" role="tab" id="modeTest" aria-selected="false">② 맞혀 보기</button>
+      </div>
+      <p class="prompt" id="prompt">왼쪽에서 가르칠 것을 추가해요</p>
+      <p class="mini" id="mini" aria-hidden="true">그림을 기다리고 있어요…</p>
+      <div class="padwrap">
+        <canvas id="pad" width="640" height="640" aria-label="그림판"></canvas>
+        <p class="padhint" id="padHint">여기에 그려요</p>
+      </div>
+      <div class="tools">
+        <button type="button" class="btn ghost" id="clear">지우기</button>
+        <button type="button" class="btn" id="save" disabled>저장</button>
+      </div>
+      <p class="small keys" id="keys">Enter 저장 · 숫자 키로 고르기 · Backspace 지우기</p>
+    </div>
+
+    <aside class="panel side">
+      <!-- teach mode: what this class has so far -->
+      <div id="sideTeach">
+        <h2 id="galleryTitle">저장한 그림</h2>
+        <p class="small" id="galleryHint">그림을 저장하면 여기에 모여요. 잘못 저장한 그림은 눌러서 지워요.</p>
+        <div class="gallery" id="gallery"></div>
+      </div>
+      <!-- test mode: what the AI thinks -->
+      <div id="sideTest" hidden>
+        <div class="bot">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="16" width="44" height="36" rx="12" fill="currentColor"/><rect x="29" y="6" width="6" height="10" rx="3" fill="currentColor"/><circle cx="32" cy="6" r="4" fill="currentColor"/><circle cx="24" cy="32" r="5" fill="#fff"/><circle cx="40" cy="32" r="5" fill="#fff"/><path d="M24 42q8 6 16 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+          <div class="bubble" id="bubble" aria-live="polite">그림을 기다리고 있어요…</div>
+        </div>
+        <ol class="top" id="top" aria-label="AI가 생각하는 것"></ol>
+        <p class="small orig" id="orig"></p>
+        <div class="fix" id="fix" hidden>
+          <p class="small">틀렸으면 정답을 눌러 가르쳐 주세요:</p>
+          <div class="chips" id="fixChips"></div>
+        </div>
+      </div>
+    </aside>
+    <aside class="panel extras">
+      <details class="how">
+        <summary>AI는 어떻게 배우나요?</summary>
+        <p>AI는 그림을 볼 때 선의 모양을 <b>숫자 1024개</b>로 바꿉니다. 그림을 저장하면 그 숫자들을 기억해 두고, 새 그림이 들어오면 <b>가장 비슷한 숫자를 가진 것</b>을 고릅니다.</p>
+        <p>이 숫자를 만드는 부분은 Quick, Draw! 그림 100가지로 미리 배워 두었어요. 그래서 처음 보는 그림도 몇 장만 보면 구별할 수 있어요.</p>
+        <p>한 가지를 여러 모양으로 그려 줄수록 잘 맞혀요.</p>
+      </details>
+      <div class="files">
+        <button type="button" class="btn ghost sm" id="export">파일로 저장</button>
+        <label class="btn ghost sm">파일 불러오기<input type="file" id="import" accept=".json,application/json" hidden></label>
+        <button type="button" class="btn ghost sm danger" id="reset">모두 지우기</button>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<footer>
+  <p>그림의 특징을 뽑는 AI는 <a href="https://themakerrobot.github.io/easydetect/" target="_blank" rel="noopener">easydetect</a>의 <code>quickdraw-100</code> 분류 모델입니다(ONNX Runtime Web으로 브라우저에서 실행).</p>
+  <p>학습 데이터: <a href="https://github.com/googlecreativelab/quickdraw-dataset" target="_blank" rel="noopener">The Quick, Draw! Dataset</a>, Google, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+  <p class="brandline"><img src="img/themaker.png" alt="">THE MAKER · easydraw · Apache-2.0</p>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="js/teach.js"></script>
+</body>
+</html>
