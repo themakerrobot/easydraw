@@ -1,11 +1,12 @@
 // Apache-2.0
 /* easydraw: a word to draw, 20 seconds, and an AI that guesses as you draw.
-   Six rounds; the score counts how quickly the AI got each one, and the end
+   Six, ten or twenty rounds (ten unless chosen); the score counts how quickly the AI got each one, and the end
    shows the drawings it mistook for something else. */
 import { Classifier } from "./model.js";
 import { ko, eul, hasBatchim } from "./names.js";
 
-const ROUNDS = 6;
+const CHOICES = [6, 10, 20];   // rounds in a game, picked on the start card
+let ROUNDS = 10;
 const SECONDS = 20;
 const HIT = 0.3;          // the AI says it when the word is its first guess at least this sure
 const SAY = 0.1;          // a first guess below this is not said at all
@@ -326,7 +327,15 @@ function end() {
 
 /* ---------------------------------------------------------------- wiring */
 
+function setRounds(n) {
+  ROUNDS = CHOICES.includes(n) ? n : 10;
+  for (const b of document.querySelectorAll("#rounds button")) b.setAttribute("aria-pressed", String(Number(b.dataset.n) === ROUNDS));
+  $("introRounds").textContent = `${ROUNDS}판`;
+  try { localStorage.setItem("easydraw.rounds", String(ROUNDS)); } catch {}
+}
+
 $("start").addEventListener("click", () => { if (S.model) newGame(); });
+$("rounds").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setRounds(Number(b.dataset.n)); });
 $("count").addEventListener("click", begin);
 $("clear").addEventListener("click", () => { if (S.state === "draw") clearPad(); });
 $("skip").addEventListener("click", () => { if (S.won) complete(); else lose("skip"); });
@@ -342,6 +351,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 try { setSound(localStorage.getItem("easydraw.sound") === "1"); } catch { setSound(false); }
+try { setRounds(Number(localStorage.getItem("easydraw.rounds")) || 10); } catch { setRounds(10); }
 if (!("speechSynthesis" in window)) $("sound").hidden = true;
 ink.fillStyle = "#fff"; ink.fillRect(0, 0, PAD, PAD);
 show("intro");

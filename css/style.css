@@ -60,6 +60,11 @@ main{flex:1;width:100%;max-width:1080px;margin:0 auto;padding:20px;position:rela
 .card .kicker{font-weight:700;color:var(--ink3);font-size:15px;margin-bottom:6px}
 .intro p{margin-bottom:22px}
 .intro .small{margin:10px 0 0}
+.rounds{display:flex;align-items:center;justify-content:center;gap:8px;margin:-6px 0 22px}
+.rounds span{font-size:14px;color:var(--ink3);margin-right:2px}
+.rounds button{font:inherit;font-weight:700;font-size:15px;border:1px solid var(--line-d);background:var(--panel);color:var(--ink2);
+  border-radius:999px;padding:6px 16px;cursor:pointer}
+.rounds button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .intro .privacy{margin-top:4px}
 .load,.auto{height:6px;background:var(--acc-soft);border-radius:999px;overflow:hidden;margin:18px auto 0;max-width:260px}
 .load i,.auto i{display:block;height:100%;width:0;background:var(--acc);border-radius:inherit;transition:width .2s}
