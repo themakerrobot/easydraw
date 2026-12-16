@@ -64,13 +64,18 @@
   <!-- the start card -->
   <section class="card intro" id="intro">
     <h1>그림을 그리면<br><em>AI가 맞혀요</em></h1>
-    <p>제시어를 보고 <b>20초</b> 안에 그려 보세요. 그리는 동안 AI가 계속 맞혀 봅니다.<br>
+    <p>제시어를 보고 <span id="introTime"><b>20초</b> 안에</span> 그려 보세요. 그리는 동안 AI가 계속 맞혀 봅니다.<br>
       종이에 그려서 <b>카메라</b>에 비춰도 돼요.<br>모두 <b id="introRounds">10판</b>, AI가 빨리 맞힐수록 점수가 높아요(100점 만점).</p>
     <div class="rounds" id="rounds" role="group" aria-label="몇 판 할까요">
       <span>몇 판?</span>
       <button type="button" data-n="6" aria-pressed="false">6판</button>
       <button type="button" data-n="10" aria-pressed="true">10판</button>
       <button type="button" data-n="20" aria-pressed="false">20판</button>
+    </div>
+    <div class="rounds" id="limit" role="group" aria-label="시간 제한">
+      <span>시간 제한</span>
+      <button type="button" data-on="1" aria-pressed="true">있음</button>
+      <button type="button" data-on="0" aria-pressed="false">없음</button>
     </div>
     <button type="button" class="btn big" id="start" disabled>AI 준비 중…</button>
     <div class="load" id="load"><i id="loadBar"></i></div>

@@ -71,6 +71,9 @@ main{flex:1;width:100%;max-width:1080px;margin:0 auto;padding:20px;position:rela
 .rounds button{font:inherit;font-weight:700;font-size:15px;border:1px solid var(--line-d);background:var(--panel);color:var(--ink2);
   border-radius:999px;padding:6px 16px;cursor:pointer}
 .rounds button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+#rounds{margin-bottom:12px}
+.untimed .timer{visibility:hidden}
+.untimed .secs{color:var(--ink3)}
 .intro .privacy{margin-top:4px}
 .load,.auto{height:6px;background:var(--acc-soft);border-radius:999px;overflow:hidden;margin:18px auto 0;max-width:260px}
 .load i,.auto i{display:block;height:100%;width:0;background:var(--acc);border-radius:inherit;transition:width .2s}

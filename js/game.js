@@ -1,6 +1,6 @@
 // Apache-2.0
 /* easydraw: a word to draw, 20 seconds, and an AI that guesses as you draw.
-   Six, ten or twenty rounds (ten unless chosen); the score counts how quickly the AI got each one, and the end
+   Six, ten or twenty rounds (ten unless chosen), the clock on or off; the score counts how quickly the AI got each one, and the end
    shows the drawings it mistook for something else. A drawing on paper can
    be shown to the camera instead (js/camera.js): what it reads is drawn on
    the pad, so the rest of the game does not know the difference. */
@@ -13,7 +13,8 @@ let ROUNDS = 10;
 const PEN_SECONDS = 20;
 const CAM_SECONDS = 30;   // drawing on paper and holding it up takes longer
 const CAM_EVERY = 300;    // ms between camera reads
-let SECONDS = PEN_SECONDS;
+let SECONDS = PEN_SECONDS;   // with the clock off, still the yardstick of the score
+let TIMED = true;            // off: no time's up, the round ends when the AI has it or on 넘어가기
 const HIT = 0.3;          // the AI says it when the word is its first guess at least this sure
 const SAY = 0.1;          // a first guess below this is not said at all
 const EVERY = 280;        // ms between guesses while drawing
@@ -217,13 +218,20 @@ function begin() {
   $("game").classList.remove("won");
   clearPad(); show("game");
   SECONDS = camOn() ? CAM_SECONDS : PEN_SECONDS;
-  $("secs").textContent = SECONDS;
+  $("secs").textContent = TIMED ? SECONDS : "0초";
+  $("secs").classList.remove("low");
   S.t0 = performance.now(); S.left = SECONDS; S.ink = 0; S.touched = performance.now();
   cancelAnimationFrame(S.tick); S.tick = requestAnimationFrame(clock);
 }
 
 function clock() {
   if (S.state !== "draw") return;
+  if (!TIMED) {   // no clock: the seconds count up, nobody runs out of time
+    $("secs").textContent = `${Math.floor((performance.now() - S.t0) / 1000)}초`;
+    if (S.won && !S.last && performance.now() - S.touched > IDLE) { complete(); return; }
+    S.tick = requestAnimationFrame(clock);
+    return;
+  }
   const left = Math.max(0, SECONDS - (performance.now() - S.t0) / 1000);
   S.left = left;
   const low = left <= 5;
@@ -245,7 +253,8 @@ function snapshot() { return pad.toDataURL("image/png"); }
 function gotIt() {
   if (S.state !== "draw" || S.won) return;
   S.won = true;
-  S.hit = Math.min(SECONDS, (performance.now() - S.t0) / 1000);
+  const took = (performance.now() - S.t0) / 1000;
+  S.hit = TIMED ? Math.min(SECONDS, took) : took;
   S.touched = performance.now();
   $("game").classList.add("won");
   $("skip").textContent = "다 그렸어요";
@@ -276,7 +285,7 @@ async function lose(why) {
   if (top && top[0].name === word && top[0].p >= HIT && why === "time") {
     S.state = "draw"; S.top = top; gotIt(); complete(); return;   // got it at the bell
   }
-  S.results.push({ word, ok: false, time: SECONDS, points: 0, top, img: snapshot(), why });
+  S.results.push({ word, ok: false, time: (performance.now() - S.t0) / 1000, points: 0, top, img: snapshot(), why });
   hud();
   finish(false, 0, 0, top, why);
 }
@@ -376,7 +385,8 @@ async function camStart() {
   $("hitHint").innerHTML = "더 그려도 돼요. 다 그렸으면 그대로 잠깐 비추고 있거나 <b>다 그렸어요</b>를 누르세요.";
   clearInterval(S.camTimer); S.camTimer = setInterval(camLook, CAM_EVERY);
   if (S.state === "draw") { clearPad(); SECONDS = CAM_SECONDS; }
-  toast(`종이에 그리고 카메라 네모 안에 비춰 주세요. 카메라로 할 때는 한 판에 ${CAM_SECONDS}초예요.`);
+  toast(TIMED ? `종이에 그리고 카메라 네모 안에 비춰 주세요. 카메라로 할 때는 한 판에 ${CAM_SECONDS}초예요.`
+    : "종이에 그리고 카메라 네모 안에 비춰 주세요.");
 }
 
 function camStop() {
@@ -400,7 +410,16 @@ function setRounds(n) {
   try { localStorage.setItem("easydraw.rounds", String(ROUNDS)); } catch {}
 }
 
+function setTimed(on) {
+  TIMED = on;
+  for (const b of document.querySelectorAll("#limit button")) b.setAttribute("aria-pressed", String((b.dataset.on === "1") === TIMED));
+  $("introTime").innerHTML = TIMED ? "<b>20초</b> 안에" : "<b>시간 제한 없이</b>";
+  $("game").classList.toggle("untimed", !TIMED);
+  try { localStorage.setItem("easydraw.timed", TIMED ? "1" : "0"); } catch {}
+}
+
 $("start").addEventListener("click", () => { if (S.model) newGame(); });
+$("limit").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setTimed(b.dataset.on === "1"); });
 $("rounds").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setRounds(Number(b.dataset.n)); });
 $("count").addEventListener("click", begin);
 $("clear").addEventListener("click", () => { if (S.state === "draw") clearPad(); });
@@ -418,6 +437,7 @@ document.addEventListener("keydown", (e) => {
 
 try { setSound(localStorage.getItem("easydraw.sound") === "1"); } catch { setSound(false); }
 try { setRounds(Number(localStorage.getItem("easydraw.rounds")) || 10); } catch { setRounds(10); }
+try { setTimed(localStorage.getItem("easydraw.timed") !== "0"); } catch { setTimed(true); }
 if (!("speechSynthesis" in window)) $("sound").hidden = true;
 ink.fillStyle = "#fff"; ink.fillRect(0, 0, PAD, PAD);
 show("intro");
