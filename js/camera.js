@@ -51,8 +51,10 @@ export class PaperCam {
 
   /** Draw what the guide square shows onto ``out`` as black lines on white;
       returns the number of ink pixels (at WORK x WORK), 0 when there is no
-      drawing or no picture yet. */
-  read(out) {
+      drawing or no picture yet. ``line``, a share of the square's side, sets
+      the line width for the whole square (several drawings on one sheet, as
+      the detector reads them) instead of STROKE of the drawing's size. */
+  read(out, line = 0) {
     const o = out.getContext("2d");
     const blank = () => { o.fillStyle = "#fff"; o.fillRect(0, 0, out.width, out.height); return 0; };
     const v = this.video, vw = v.videoWidth, vh = v.videoHeight;
@@ -116,7 +118,7 @@ export class PaperCam {
       if (!keep[p - 1] || !keep[p + 1] || !keep[p - N] || !keep[p + N]) outline++;
     }
     const width = 2 * total / Math.max(outline, 1);
-    const want = STROKE * Math.max(x1 - x0, y1 - y0);
+    const want = line > 0 ? line * N : STROKE * Math.max(x1 - x0, y1 - y0);
     const r = Math.max(0, Math.min(10, Math.round((want - width) / 2)));
     const mask = r ? grow(keep, N, r) : keep;
 

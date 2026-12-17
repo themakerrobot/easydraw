@@ -1,13 +1,17 @@
 easydraw
 Copyright 2026 circulus (THE MAKER)
 
-This product includes a classifier from easydetect (Apache-2.0),
+This product uses models from easydetect (Apache-2.0),
 https://github.com/themakerrobot/easydetect, published at
-https://huggingface.co/leeyunjai/easydetect-hub (quickdraw-100/ed-s-224-cls).
-models/quickdraw-100-feat.onnx is that ONNX file with one added output
-("feat", the pooled features before the last layer); weights are unchanged.
+https://huggingface.co/leeyunjai/easydetect-hub:
 
-The classifier was trained on The Quick, Draw! Dataset, Google, CC BY 4.0,
+- quickdraw-100/ed-s-224-cls (classifier, 100 classes).
+  models/quickdraw-100-feat.onnx is that ONNX file with one added output
+  ("feat", the pooled features before the last layer); weights are unchanged.
+- quickdraw/ed-s-224-cls (classifier, 345 classes), loaded from the hub unchanged.
+- quickdraw-det-100/ed-s-320 int8 (detector, 100 classes), loaded from the hub unchanged.
+
+The models were trained on The Quick, Draw! Dataset, Google, CC BY 4.0,
 https://github.com/googlecreativelab/quickdraw-dataset
 J. Jongejan, H. Rowley, T. Kawashima, J. Kim, N. Fox-Gieg.
 The Quick, Draw! A.I. Experiment. quickdraw.withgoogle.com, 2016.
