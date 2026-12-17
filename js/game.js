@@ -6,14 +6,15 @@
    * how: one word at a time (a classifier: it reads the whole drawing and
      names one thing), or several words on one drawing (a detector: it finds
      each thing and boxes it)
-   * the classifier's things: the classroom's 100, or all 345
+   * the things the AI knows: the classroom's 100, or all 345 (several
+     words: the 345 once the hub has that detector, the 100 until then)
    * a topic, how many rounds (or no end), the clock on or off, a score or not
    With the clock and the score off it is practice rather than a game: no
    time's up, no points, the next word when you want it.
 
    A drawing on paper can be shown to the camera instead (js/camera.js): what
    it reads is drawn on the pad, so the rest does not know the difference. */
-import { Classifier, Detector, MODELS } from "./model.js";
+import { Classifier, Detector, MODELS, onHub } from "./model.js";
 import { ko, eul, hasBatchim } from "./names.js";
 import { CATEGORIES, CATEGORY, HARD, NO_WORD, CONFUSE } from "./words.js";
 import { PaperCam } from "./camera.js";
@@ -61,7 +62,7 @@ function savePrefs() { try { localStorage.setItem(PREFS, JSON.stringify(P)); } c
 
 /* ---------------------------------------------------------------- models */
 
-const M = { 100: null, 345: null, det: null };
+const M = { 100: null, 345: null, det100: null, det345: null };
 const loading = {};
 const ALL345 = Object.keys(CATEGORY).sort();
 
@@ -77,15 +78,23 @@ function ensure(key) {
       } else $("loadText").textContent = `AI 모델 내려받는 중… ${mb(done)} MB`;
     };
     $("loadBar").style.width = "0";
-    loading[key] = (key === "det" ? Detector.load(progress) : Classifier.load(progress, MODELS[key]))
+    loading[key] = (String(key).startsWith("det") ? Detector.load(progress, MODELS[key]) : Classifier.load(progress, MODELS[key]))
       .then((m) => { M[key] = m; return m; })
       .finally(() => { delete loading[key]; });
   }
   return loading[key];
 }
-const need = () => (P.mode === "many" ? "det" : P.set);
-/** the things the words come from: the detector knows the 100 */
-const known = () => (P.mode === "many" || P.set === "100" ? (M[100]?.names || []) : ALL345);
+/** the 345 detector: on the hub yet? (asked once at the start) */
+let DET345 = false;
+/** the set in use: several words with the 345 wait for its detector */
+const setNow = () => (P.mode === "many" && !DET345 ? "100" : P.set);
+const need = () => (P.mode === "many" ? `det${setNow()}` : P.set);
+/** the things the words come from (and, of the 345 detector's, only those it names) */
+const known = () => {
+  if (setNow() === "100") return M[100]?.names || [];
+  const d = P.mode === "many" && M.det345;
+  return d ? ALL345.filter((w) => d.names.includes(w)) : ALL345;
+};
 
 /* ---------------------------------------------------------------- state */
 
@@ -200,7 +209,7 @@ function drawTargets() {
 }
 
 /** "AI가 케이크와 자주 헷갈리는 그림: 생일 케이크, 온수 욕조" */
-function mixText(w, set = P.set) {
+function mixText(w, set = setNow()) {
   const m = (CONFUSE[set] || {})[w];
   if (!m || !m.length) return "";
   const k = ko(w);
@@ -316,7 +325,7 @@ function noteFound(dets) {
 }
 
 async function thinkMany(round) {
-  const dets = await M.det.find(pad, 0.3);
+  const dets = await M[need()].find(pad, 0.3);
   if (S.state !== "draw" || S.round !== round) return;
   S.dets = dets || [];
   const fresh = noteFound(S.dets);
@@ -337,7 +346,7 @@ function shuffle(a) {
 function pool(topic = P.topic) {
   return known().filter((w) => !NO_WORD.has(w)
     && (topic === "all" || CATEGORY[w] === topic)
-    && !(P.mode === "one" && P.set === "345" && !P.hard && HARD.has(w)));
+    && !(setNow() === "345" && !P.hard && HARD.has(w)));
 }
 
 /** round ``r``'s words, made when first needed: from a shuffled bag, refilled
@@ -485,7 +494,7 @@ function complete() {
   S.state = "done";
   cancelAnimationFrame(S.tick);
   const time = S.hit, points = P.scored ? roundPoints(time) : 0, ws = word();
-  S.results.push({ words: ws, ok: true, found: ws.length, time, points, top: S.top, img: snapshot(), set: P.set, many: many() });
+  S.results.push({ words: ws, ok: true, found: ws.length, time, points, top: S.top, img: snapshot(), set: setNow(), many: many() });
   hud();
   finish(true, time, points);
 }
@@ -497,11 +506,11 @@ async function lose(why) {
   const ws = word();
   // one last look at the finished drawing
   if (many()) {
-    try { if (S.drawn) { S.dets = (await M.det.find(pad, 0.3)) || []; noteFound(S.dets); drawBoxes(); } } catch {}
+    try { if (S.drawn) { S.dets = (await M[need()].find(pad, 0.3)) || []; noteFound(S.dets); drawBoxes(); } } catch {}
     const found = ws.filter((w) => S.found[w]).length;
     if (found === ws.length && why === "time") { S.state = "draw"; gotIt(); complete(); return; }
     const points = P.scored ? Math.round(40 * found / ws.length) : 0;
-    S.results.push({ words: ws, ok: false, found, time: (performance.now() - S.t0) / 1000, points, top: null, img: snapshot(), why, many: true });
+    S.results.push({ words: ws, ok: false, found, time: (performance.now() - S.t0) / 1000, points, top: null, img: snapshot(), why, set: setNow(), many: true });
     hud();
     finish(false, 0, points, null, why);
     return;
@@ -512,7 +521,7 @@ async function lose(why) {
   if (top && top[0].name === w && top[0].p >= HIT && why === "time") {
     S.state = "draw"; S.top = top; gotIt(); complete(); return;   // got it at the bell
   }
-  S.results.push({ words: ws, ok: false, found: 0, time: (performance.now() - S.t0) / 1000, points: 0, top, img: snapshot(), why, set: P.set });
+  S.results.push({ words: ws, ok: false, found: 0, time: (performance.now() - S.t0) / 1000, points: 0, top, img: snapshot(), why, set: setNow() });
   hud();
   finish(false, 0, 0, top, why);
 }
@@ -667,10 +676,14 @@ function setSeg(id, value) {
 }
 
 function syncUI() {
-  setSeg("mode", P.mode); setSeg("set", P.set); setSeg("k", P.k); setSeg("rounds", P.rounds);
+  setSeg("mode", P.mode); setSeg("set", setNow()); setSeg("k", P.k); setSeg("rounds", P.rounds);
   setSeg("limit", P.timed ? 1 : 0); setSeg("scored", P.scored ? 1 : 0); setSeg("hard", P.hard ? 1 : 0);
-  $("setRow").hidden = many(); $("kRow").hidden = !many();
-  const hardOn = !many() && P.set === "345";
+  $("kRow").hidden = !many();
+  const b345 = $("set").querySelector('[data-v="345"]');
+  b345.disabled = many() && !DET345;
+  b345.textContent = b345.disabled ? "345가지 (준비 중)" : "345가지";
+  b345.title = b345.disabled ? "여러 개 한 번에 찾는 345가지 AI는 아직 준비 중이에요" : "";
+  const hardOn = setNow() === "345";
   $("hardRow").hidden = !hardOn; $("hardNote").hidden = !hardOn;
 
   // topics, with how many words each has here
@@ -685,15 +698,15 @@ function syncUI() {
     P.scored ? "점수 있음" : "점수 없음"].join(" · ");
   const time = P.timed ? (many() ? `<b>${10 + 12 * P.k}초</b> 안에` : "<b>20초</b> 안에") : "<b>시간 제한 없이</b>";
   $("introText").innerHTML = many()
-    ? `제시어 <b>${P.k}개</b>를 ${time} 한 그림에 모두 그려 보세요. AI가 그림 속에서 하나씩 찾아 <b>상자</b>로 표시해요.<br>종이에 그려서 <b>카메라</b>에 비춰도 돼요.`
+    ? `제시어 <b>${P.k}개</b>를 ${time} 한 그림에 모두 그려 보세요. AI가 <b>${setNow()}가지</b> 중에서 그림 속 것을 하나씩 찾아 <b>상자</b>로 표시해요.<br>종이에 그려서 <b>카메라</b>에 비춰도 돼요.`
     : `제시어를 보고 ${time} 그려 보세요. 그리는 동안 AI가 <b>${P.set}가지</b> 중에서 계속 맞혀 봅니다.<br>종이에 그려서 <b>카메라</b>에 비춰도 돼요.`;
   $("introText").innerHTML += P.scored ? " AI가 빨리 맞힐수록 점수가 높아요(100점 만점)." : "";
 
   const key = need();
   if (M[100] && !loading[key]) {
     $("loadText").textContent = M[key]
-      ? `준비 완료! AI가 ${key === "det" ? "100가지 그림을 찾아요" : `${M[key].names.length}가지 그림을 알아요`}.`
-      : `시작하면 이 AI 모델(약 ${MODELS[key].mb} MB)을 한 번 내려받아요.`;
+      ? `준비 완료! AI가 ${M[key].names.length}가지 그림을 ${key.startsWith("det") ? "찾아요" : "알아요"}.`
+      : `시작하면 이 AI 모델${MODELS[key].mb ? `(약 ${MODELS[key].mb} MB)` : ""}을 한 번 내려받아요.`;
     $("loadBar").style.width = M[key] ? "100%" : "0";
   }
   $("listBtn").disabled = !M[100];
@@ -707,7 +720,10 @@ function choose(id, key, cast) {
   });
 }
 choose("mode", "mode", String);
-choose("set", "set", String);
+$("set").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || b.disabled) return;
+  P.set = b.dataset.v; savePrefs(); syncUI();
+});
 choose("k", "k", Number);
 choose("rounds", "rounds", Number);
 choose("limit", "timed", (v) => v === "1");
@@ -718,7 +734,7 @@ $("topic").addEventListener("change", () => { P.topic = $("topic").value; savePr
 /* every word the AI knows, by topic; one picked is drawn first */
 function openWords() {
   const all = known();
-  const hardShown = !many() && P.set === "345";
+  const hardShown = setNow() === "345";
   $("wordsNote").textContent = hardShown
     ? "눌러서 그 그림부터 그려 볼 수 있어요. 점선은 AI도 자주 헷갈리는 그림이에요."
     : "눌러서 그 그림부터 그려 볼 수 있어요.";
@@ -767,6 +783,7 @@ if (!("speechSynthesis" in window)) $("sound").hidden = true;
 ink.fillStyle = "#fff"; ink.fillRect(0, 0, PAD, PAD);
 syncUI();
 show("intro");
+onHub(MODELS.det345).then((on) => { DET345 = on; syncUI(); });
 
 (async () => {
   try {

@@ -15,9 +15,11 @@
    teaching page can remember drawings of its own. Its "probs" are the hub
    model's. The 345's is the hub's file, unchanged.
 
-   Detector: easydetect's quickdraw-det-100 at 320 (8-bit), which finds each
-   of several drawings on one canvas. It learnt from clean strokes drawn again
-   on 640 x 640 canvases, so it reads the pad whole, sharp, as it is. */
+   Detector: easydetect's quickdraw-det-100 (the 100) or quickdraw-det (all
+   345) at 320 (8-bit), which finds each of several drawings on one canvas.
+   They learnt from clean strokes drawn again on 640 x 640 canvases, so they
+   read the pad whole, sharp, as it is. The 345's is used once the hub has it
+   (onHub). */
 
 const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/";
 const HUB = "https://huggingface.co/leeyunjai/easydetect-hub/resolve/main";
@@ -27,8 +29,10 @@ export const MODELS = {
   100: { url: MODEL_URL, names: NAMES_URL, mb: 7.5 },
   345: { url: `${HUB}/quickdraw/ed-s-224-cls/quickdraw-ed-s-224-cls.onnx`,
          names: `${HUB}/quickdraw/ed-s-224-cls/quickdraw-ed-s-224-cls.names.json`, mb: 8.4 },
-  det: { url: `${HUB}/quickdraw-det-100/ed-s-320/quickdraw-det-100-ed-s-320-int8.onnx`,
-         names: `${HUB}/quickdraw-det-100/ed-s-320/quickdraw-det-100-ed-s-320.names.json`, mb: 25.4 },
+  det100: { url: `${HUB}/quickdraw-det-100/ed-s-320/quickdraw-det-100-ed-s-320-int8.onnx`,
+            names: `${HUB}/quickdraw-det-100/ed-s-320/quickdraw-det-100-ed-s-320.names.json`, mb: 25.4 },
+  det345: { url: `${HUB}/quickdraw-det/ed-s-320/quickdraw-det-ed-s-320-int8.onnx`,
+            names: `${HUB}/quickdraw-det/ed-s-320/quickdraw-det-ed-s-320.names.json`, mb: null },
 };
 const CACHE = "easydraw-models-v2";
 const SMALL = 28;   // the pictures the classifiers learnt from
@@ -75,6 +79,17 @@ async function names(url) {
   if (!r.ok) throw new Error(`${r.status} ${url}`);
   const n = await r.json();
   return Object.keys(n).sort((a, b) => a - b).map((k) => n[k]);
+}
+
+/** Whether a model is on the hub yet: its class names fetched (small; the
+    hub gets a model's files in one upload). */
+export async function onHub(which) {
+  try {
+    const r = await fetch(which.names, { cache: "no-store" });
+    if (!r.ok) return false;
+    const n = await r.json();
+    return !!n && Object.keys(n).length > 0;
+  } catch { return false; }
 }
 
 async function session(url, onProgress) {
@@ -178,8 +193,9 @@ export class Classifier {
 }
 
 export class Detector {
-  /** Load the detector (``MODELS.det``) and its class names. */
-  static async load(onProgress, which = MODELS.det) {
+  /** Load a detector (``MODELS.det100`` unless another ``{url, names}`` is
+      given) and its class names. */
+  static async load(onProgress, which = MODELS.det100) {
     const [s, n] = await Promise.all([session(which.url, onProgress), names(which.names)]);
     const d = new Detector();
     d.session = s;
