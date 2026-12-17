@@ -24,8 +24,13 @@ const CAM_SECONDS = 30;      // drawing on paper and holding it up takes longer
 const CAM_EVERY = 300;       // ms between camera reads
 const HIT = 0.3;             // one word: the AI says it when it is its first guess at least this sure
 const SAY = 0.1;             // a first guess below this is not said at all
-const FOUND = 0.5;           // several words: a box of a word's class at least this sure finds it
-const OTHER = 0.6;           // a box of something not asked for is shown from this sure
+/* several words, per detector (measured on pad-like canvases, 4 drawings, pen 16):
+   FOUND: a box of a word's class at least this sure finds it (found 0.942 of
+   the 100's at 0.5; 0.902 of the 345's at 0.4, which are less sure of each);
+   OTHER: a box of something not asked for is shown from this sure (about 0.5
+   such boxes a drawing) */
+const FOUND = { det100: 0.5, det345: 0.4 };
+const OTHER = { det100: 0.6, det345: 0.7 };
 const EVERY = 280;           // ms between guesses while drawing
 const EVERY_MANY = 400;
 const IDLE = 2000;           // after the AI has it: the round ends when the pen rests this long
@@ -263,7 +268,7 @@ function drawBoxes() {
   const ws = word();
   for (const d of S.dets) {
     const mine = ws.includes(d.name);
-    if (mine ? d.score < FOUND : d.score < OTHER) continue;
+    if (mine ? d.score < FOUND[need()] : d.score < OTHER[need()]) continue;
     const [x0, y0, x1, y1] = d.box, colour = mine ? "#2E9E6A" : "#8A93A3";
     over.lineWidth = mine ? 5 : 3; over.strokeStyle = colour;
     over.setLineDash(mine ? [] : [10, 8]);
@@ -319,7 +324,7 @@ function noteFound(dets) {
   for (const w of ws) {
     const b = Math.max(0, ...dets.filter((d) => d.name === w).map((d) => d.score));
     S.best[w] = Math.max(b, S.found[w] ? S.best[w] || 0 : 0);
-    if (b >= FOUND && !S.found[w]) { S.found[w] = now; fresh.push(w); }
+    if (b >= FOUND[need()] && !S.found[w]) { S.found[w] = now; fresh.push(w); }
   }
   return fresh;
 }

@@ -32,7 +32,7 @@ export const MODELS = {
   det100: { url: `${HUB}/quickdraw-det-100/ed-s-320/quickdraw-det-100-ed-s-320-int8.onnx`,
             names: `${HUB}/quickdraw-det-100/ed-s-320/quickdraw-det-100-ed-s-320.names.json`, mb: 25.4 },
   det345: { url: `${HUB}/quickdraw-det/ed-s-320/quickdraw-det-ed-s-320-int8.onnx`,
-            names: `${HUB}/quickdraw-det/ed-s-320/quickdraw-det-ed-s-320.names.json`, mb: null },
+            names: `${HUB}/quickdraw-det/ed-s-320/quickdraw-det-ed-s-320.names.json`, mb: 25.9 },
 };
 const CACHE = "easydraw-models-v2";
 const SMALL = 28;   // the pictures the classifiers learnt from

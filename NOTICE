@@ -10,8 +10,7 @@ https://huggingface.co/leeyunjai/easydetect-hub:
   ("feat", the pooled features before the last layer); weights are unchanged.
 - quickdraw/ed-s-224-cls (classifier, 345 classes), loaded from the hub unchanged.
 - quickdraw-det-100/ed-s-320 int8 (detector, 100 classes), loaded from the hub unchanged.
-- quickdraw-det/ed-s-320 int8 (detector, 345 classes), loaded from the hub unchanged
-  once it is published there.
+- quickdraw-det/ed-s-320 int8 (detector, 345 classes), loaded from the hub unchanged.
 
 The models were trained on The Quick, Draw! Dataset, Google, CC BY 4.0,
 https://github.com/googlecreativelab/quickdraw-dataset
